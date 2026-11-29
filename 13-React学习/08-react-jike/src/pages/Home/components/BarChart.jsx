@@ -5,9 +5,8 @@ const BarChart = ({ title }) => {
     const chartRef = useRef(null);
   useEffect(() => {
     // 保证dom可用，才渲染
-
-    // 获取渲染图表的dom节点
     const chartDom = chartRef.current;
+    if (!chartDom) return
     // 初始化图表实例
     const myChart = echarts.init(chartDom);
     // 配置图表参数
@@ -34,8 +33,16 @@ const BarChart = ({ title }) => {
       ]
     };
     // 使用配置参数渲染图表实例
-    option && myChart.setOption(option);
-  }, [])
+    myChart.setOption(option);
+    // 窗口尺寸变化时重绘
+    const handleResize = () => myChart.resize()
+    window.addEventListener('resize', handleResize)
+    // 卸载时释放实例，避免内存泄漏和重复初始化警告
+    return () => {
+      window.removeEventListener('resize', handleResize)
+      myChart.dispose()
+    }
+  }, [title])
     return (
       <div ref={chartRef} style={{ width: '500px', height: '400px' }}></div>
   )

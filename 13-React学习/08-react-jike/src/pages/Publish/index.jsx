@@ -10,23 +10,25 @@ import {
   Select
 } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import './index.scss'
 import ReactQuill from 'react-quill-new'
 import 'react-quill-new/dist/quill.snow.css'
-import { createArticleAPI } from '@/apis/article'
-import { useState } from 'react'
+import { createArticleAPI, getArticleById, updateArticleAPI } from '@/apis/article'
+import { useState, useEffect } from 'react'
 import { message } from 'antd'
 import { useChannel } from '@/hooks/useChannel'
+
+
 
 const { Option } = Select
 
 const Publish = () => {
+  const navigate = useNavigate()
   // 获取频道列表
   const { channelList } = useChannel()
   // 提交表单
   const onFinish = async (formValues) => {
-    console.log(formValues)
     // 校验图片数量
     if (imgList.length !== imgType) {
       return message.warning(`请上传${imgType}张图片`)
@@ -38,12 +40,28 @@ const Publish = () => {
       content,
       cover: {
         type: imgType,  // 封面模式
-        images: imgList.map(item => item.response.data.url) || []   // 图片列表
+        // 上传成功的图片在 response.data.url，回填的图片在 url
+        images: imgList
+          .map(item => item.response?.data?.url || item.url)
+          .filter(Boolean)
       },
       channel_id
     }
-    // 提交文章表单
-    createArticleAPI(reqData)
+    try {
+      if (articleId) {
+        // 编辑文章
+        await updateArticleAPI({ ...reqData, id: articleId })
+        message.success('编辑成功')
+      } else {
+        // 发布文章
+        await createArticleAPI(reqData)
+        message.success('发布成功')
+      }
+      navigate('/article')
+    } catch (error) {
+      console.error('提交失败:', error)
+      message.error(error?.response?.data?.message || '提交失败，请稍后重试')
+    }
   }
   // 上传图片
   const [imgList, setImgList] = useState([])
@@ -57,13 +75,39 @@ const Publish = () => {
     console.log('封面类型改变', e.target.value)
     setImgType(e.target.value)
   }
+  // 回填数据
+  const [searchParams] = useSearchParams()
+  const articleId = searchParams.get('id')
+  // 获取实例
+  const [form] = Form.useForm()
+  useEffect(() => {
+    // 通过id获取数据
+    async function getArticleDetail() {
+      const res = await getArticleById(articleId)
+      // 缓存数据
+      const data = res.data
+      // 防止 cover 字段缺失导致回填崩溃
+      const cover = data.cover || { type: 0, images: [] }
+      form.setFieldsValue({
+        ...data,
+        type: cover.type
+      })
+      // 回填图片
+      setImgType(cover.type)
+      setImgList(cover.images.map(url => ({ url })))
+    }
+    // 有id时，回填数据
+    if (articleId) {
+      getArticleDetail()
+    }
+    }, [articleId, form])
   return (
     <div className="publish">
       <Card
         title={
           <Breadcrumb items={[
             { title: <Link to={'/'}>首页</Link> },
-            { title: '发布文章' },
+            { title: `${articleId ? '编辑文章' : '发布文章'}` },
           ]}
           />
         }
@@ -73,6 +117,7 @@ const Publish = () => {
           wrapperCol={{ span: 16 }}
           initialValues={{ type: 0 }}
           onFinish={onFinish}
+          form={form}
         >
           <Form.Item
             label="标题"
@@ -108,6 +153,7 @@ const Publish = () => {
                 name="image"
                 onChange={onChange}
                 maxCount={imgType}
+                fileList={imgList}
               >
                 <div style={{ marginTop: 8 }}>
                   <PlusOutlined />
@@ -131,7 +177,7 @@ const Publish = () => {
           <Form.Item wrapperCol={{ offset: 4 }}>
             <Space>
               <Button size="large" type="primary" htmlType="submit">
-                发布文章
+                {articleId ? '编辑文章' : '发布文章'}
               </Button>
             </Space>
           </Form.Item>

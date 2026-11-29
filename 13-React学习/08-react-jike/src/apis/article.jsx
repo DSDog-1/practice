@@ -17,3 +17,26 @@ export function getArticleListAPI(params){
     params
   })
 }
+// 3.删除文章
+export function delArticleAPI(id){
+  return request({
+    url: `/mp/articles/${id}`,
+    method: 'DELETE'
+  })
+}
+
+// 4.获取文章详情
+export function getArticleById(id){
+  return request({
+    url: `/mp/articles/${id}`,
+    method: 'GET'
+  })
+}
+// 5.更新文章
+export function updateArticleAPI(data){
+  return request({
+    url: `/mp/articles/${data.id}?draft=false`,
+    method: 'PUT',
+    data
+  })
+}

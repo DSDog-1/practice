@@ -28,7 +28,8 @@ request.interceptors.request.use(
 // 4. 响应拦截器
 request.interceptors.response.use(
   (response) => {
-    return response
+    // 统一脱一层：只返回后端响应体，业务层直接用 res.data.xxx
+    return response.data
   },
   (error) => {
     // 401状态码表示token过期，需要重新登录

@@ -8,7 +8,7 @@ function useChannel() {
   useEffect(() => {
     const getChannelList = async () => {
       const res = await getChannelListAPI()
-      setChannelList(res.data.data.channels)
+      setChannelList(res.data.channels)
     }
     getChannelList()
   }, [])

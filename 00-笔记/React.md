@@ -2255,3 +2255,329 @@ export function createArticleAPI(data){
               maxCount={imgType}
 ~~~
 
+#### 发布封面限制
+
+~~~jsx
+    // 处理数据
+    const reqData = {
+      title,
+      content,
+      cover: {
+        type: imgType,  // 封面模式
+        images: imgList.map(item => item.response.data.url) || []   // 图片列表
+      },
+            // 校验图片数量
+    if (imgList.length !== imgType) {
+      return message.warning(`请上传${imgType}张图片`)
+    }
+~~~
+
+### 文章列表
+
+#### 渲染频道数据
+
+~~~jsx
+// 封装获取频道列表的逻辑
+import { getChannelListAPI } from '@/apis/channel'
+import { useState, useEffect } from 'react'
+
+function useChannel() {
+  // 1.获取频道列表所有的逻辑
+  const [channelList, setChannelList] = useState([])
+  useEffect(() => {
+    const getChannelList = async () => {
+      const res = await getChannelListAPI()
+      setChannelList(res.data.data.channels)
+    }
+    getChannelList()
+  }, [])
+  // 2.把组件中要用到的数据return出去
+  return {
+    channelList
+  }
+}
+export { useChannel }
+
+              {channelList.map(item => (
+                <Option key={item.id} value={item.id}>{item.name}</Option>
+~~~
+
+#### 渲染table列表
+
+~~~jsx
+  // 获取文章列表
+  const [List, setList] = useState([])
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    async function getList (){
+      const res = await getArticleListAPI()
+      setList(res.data.data.results)
+      setCount(res.data.data.total_count)
+    }
+    getList()
+  }, [])，。、 
+~~~
+
+#### 适配文章状态
+
+~~~jsx
+  // 定义枚举
+  const statusEnum = {
+    1: <Tag color="warning">待审核</Tag>,
+    2: <Tag color="success">审核通过</Tag>
+  }
+      {
+      title: '状态',
+      dataIndex: 'status',
+      render: data => statusEnum[data]
+    },
+~~~
+
+#### 筛选功能
+
+给请求列表接口传递不同的参数
+
+~~~jsx
+ // 筛选表单数据
+  // 1.准备参数
+  const [reqData, setReqData] = useState({
+    status:'',
+    channel_id:'',
+    begin_pubdate:'',
+    end_pubdate:'',
+    page:1,
+    per_page:4
+  })
+ // 2.获取筛选数据
+ const onFinish = (formValue)=>{
+  // 3.设置筛选参数(不可变方式)
+  setReqData({
+    ...reqData,
+    channel_id:formValue.channel_id,
+    begin_pubdate:formValue.date[0].format('YYYY-MM-DD'),
+    end_pubdate:formValue.date[1].format('YYYY-MM-DD'),
+    status:formValue.status
+  })
+  // 4.重新拉去文章列表 + 渲染
+  const [List, setList] = useState([])
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    async function getList (){
+      const res = await getArticleListAPI(reqData)  
+      setList(res.data.data.results)
+      setCount(res.data.data.total_count)
+    }
+    getList()
+  }, [reqData])
+ }
+~~~
+
+#### 分页功能
+
+~~~jsx
+ // 分页
+ const onPageChange = (page) => {
+  console.log(page)
+  setReqData({
+    ...reqData,
+    page
+  })
+ }
+ 
+ pagination={{
+          total: count,
+          current: reqData.page,
+          pageSize: reqData.per_page,
+          onChange: onPageChange
+        }} 
+~~~
+
+#### 删除功能
+
+~~~jsx
+// 3.删除文章
+export function delArticleAPI(id){
+  return request({
+    url: `/mp/articles/${id}`,
+    method: 'DELETE'
+  })
+}
+            <Popconfirm
+              title="删除文章"
+              description="确认删除吗？？"
+              onConfirm={()=>onConfirm(data)}
+              okText="Yes"
+              cancelText="No"
+            >
+// 删除文章
+  const onConfirm = async (data) => {
+    console.log(data)
+    await delArticleAPI(data.id)
+    // 刷新列表
+    setReqData({
+      ...reqData
+    })
+  }
+~~~
+
+### 编辑文章
+
+#### 编辑文章跳转
+
+~~~jsx
+<Button type="primary" shape="circle" icon={<EditOutlined />} onClick={()=>navigate(`/publish?id=${data.id}`)}/>
+~~~
+
+#### 回填基础数据
+
+~~~jsx
+// 4.获取文章详情
+export function getArticleById(id){
+  return request({
+    url: `/mp/articles/${id}`,
+    method: 'GET'
+  })
+  // 回填数据
+  const [searchParams] = useSearchParams()
+  const articleId = searchParams.get('id')
+  // 获取实例
+  const [form] = Form.useForm()
+  useEffect(() => {
+    // 通过id获取数据
+    async function getArticleDetail() {
+      const res = await getArticleById(articleId)
+      // 缓存数据
+      const data = res.data.data
+      const { cover } = data
+      form.setFieldsValue({
+        ...data,
+        type: cover.type
+      })
+      // 回填图片
+      setImgType(cover.type)
+      setImgList(cover.images.map(url => {
+        return { url }
+      }))
+    }
+    // 有id时，回填数据
+    if (articleId) {
+      getArticleDetail()
+    }, [articleId, form])
+~~~
+
+#### 根据di适配状态
+
+~~~jsx
+            { title: `${articleId ? '编辑文章' : '发布文章'}` },
+~~~
+
+#### 更新文章
+
+~~~jsx
+// 5.更新文章
+export function updateArticleAPI(data){
+  return request({
+    url: `/mp/articles/${data.id}?draft=false`,
+    method: 'PUT',
+    data
+  })
+}
+    // 处理数据
+    const reqData = {
+      title,
+      content,
+      cover: {
+        type: imgType,  // 封面模式
+        images: imgList.map(item => 
+        // 图片兼容
+        {
+          if (item.response.data.url) {
+            return item.response.data.url
+          }
+          return item.url
+        }) || []   // 图片列表
+      },
+      channel_id
+    }
+    // 提交文章表单
+    if (articleId) {
+      // 编辑文章
+      updateArticleAPI({
+        ...reqData,
+        id: articleId
+      })
+    }
+    else {
+      // 发布文章
+      createArticleAPI(reqData)
+    }
+  }
+~~~
+
+### 打包
+
+**源代码和资源文件进行处理**，生成可在生产环境中运行的**静态文件**的过程
+
+> npm run build
+
+#### 本地预览
+
+> npm run preview
+
+#### 配置路由懒加载
+
+路由的JS资源只有在被访问时才会动态获取，目的是为了**优化项目首次打开的时间**
+
+~~~jsx
+import { lazy, Suspense } from 'react';
+// 1.lazy函数对组件进行懒加载
+const Home = lazy(() => import('@/pages/Home'));
+const Article = lazy(() => import('@/pages/Article'));
+const Publish = lazy(() => import('@/pages/Publish'));
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: 
+      <AuthRoute>
+        <Layout />
+      </AuthRoute>,
+      children: [
+      {
+        index: true,  // 默认路由
+        element: <Suspense fallback={<div>Loading...</div>}>
+          <Home />
+        </Suspense>,
+      },
+      {
+        path: '/article',
+        element: <Suspense fallback={<div>Loading...</div>}>
+          <Article />
+        </Suspense>,
+      },
+      {
+        path: '/publish',
+        element: <Suspense fallback={<div>Loading...</div>}>
+          <Publish />
+        </Suspense>,
+      },
+~~~
+
+#### 包体积可视化分析
+
+> npm i source-map-explorer
+>
+> npm.cmd run build 
+>
+> npm.cmd run analyze 
+
+~~~jsx
+    "analyze": "source-map-explorer dist/assets/*.js --no-border-checks --html dist/analyze.html"
+~~~
+
+#### CDN配置
+
+CDN内容分发网络服务，**离用户最近的服务器**将**缓存**的资源内容传递给用户
+
+把**需要做CDN缓存的文件**排除在打包之外，以CDN的方式重新引入资源
+
+>  体积较大的非业务JS文件：react、react-dom

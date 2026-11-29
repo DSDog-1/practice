@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom'
-import { Card, Breadcrumb, Form, Button, Radio, DatePicker, Select } from 'antd'
+import { Link, useNavigate } from 'react-router-dom'
+import { Card, Breadcrumb, Form, Button, Radio, DatePicker, Select, Popconfirm } from 'antd'
 // 引入汉化包
 import locale from 'antd/es/date-picker/locale/zh_CN'
 
@@ -9,13 +9,15 @@ import { EditOutlined, DeleteOutlined } from '@ant-design/icons'
 import img404 from '@/assets/error.png'
 import { useChannel } from '@/hooks/useChannel'
 import { useState, useEffect } from 'react'
-import { getArticleListAPI } from '@/apis/article'
+import { getArticleListAPI, delArticleAPI } from '@/apis/article'
+
 
 
 const { Option } = Select
 const { RangePicker } = DatePicker
 
 const Article = () => {
+  const navigate = useNavigate()
   // 获取频道列表
   const { channelList } = useChannel()
   // 准备列数据
@@ -30,7 +32,7 @@ const Article = () => {
       dataIndex: 'cover',
       width: 120,
       render: cover => {
-        return <img src={cover.images[0] || img404} width={80} height={60} alt="" />
+        return <img src={cover?.images?.[0] || img404} width={80} height={60} alt="" />
       }
     },
     {
@@ -64,13 +66,21 @@ const Article = () => {
       render: data => {
         return (
           <Space size="middle">
-            <Button type="primary" shape="circle" icon={<EditOutlined />} />
+            <Button type="primary" shape="circle" icon={<EditOutlined />} onClick={()=>navigate(`/publish?id=${data.id}`)}/>
+            <Popconfirm
+              title="删除文章"
+              description="确认删除吗？？"
+              onConfirm={()=>onConfirm(data)}
+              okText="Yes"
+              cancelText="No"
+            >
             <Button
               type="primary"
               danger
               shape="circle"
               icon={<DeleteOutlined />}
             />
+            </Popconfirm>
           </Space>
         )
       }
@@ -91,18 +101,63 @@ const Article = () => {
       title: 'wkwebview离线化加载h5资源解决方案'
     }
   ]
-
+  // 筛选表单数据
+  // 1.准备参数
+  const [reqData, setReqData] = useState({
+    status: '',
+    channel_id: '',
+    begin_pubdate: '',
+    end_pubdate: '',
+    page: 1,
+    per_page: 4
+  })
   // 获取文章列表
   const [List, setList] = useState([])
   const [count, setCount] = useState(0)
   useEffect(() => {
-    async function getList (){
-      const res = await getArticleListAPI()
-      setList(res.data.data.results)
-      setCount(res.data.data.total_count)
+    async function getList() {
+      const res = await getArticleListAPI(reqData)
+      setList(res.data.results)
+      setCount(res.data.total_count)
     }
     getList()
-  }, [])
+  }, [reqData])
+
+
+  // 2.获取筛选数据
+  const onFinish = (formValue) => {
+    const { channel_id, date, status } = formValue
+    // 3.设置筛选参数(不可变方式)
+    setReqData({
+      ...reqData,
+      channel_id,
+      status,
+      // 日期可能没选，需要兜底
+      begin_pubdate: date ? date[0].format('YYYY-MM-DD') : '',
+      end_pubdate: date ? date[1].format('YYYY-MM-DD') : ''
+    })
+    // 4.reqData 变化后由 useEffect 重新拉取文章列表
+  }
+
+  // 分页
+  const onPageChange = (page) => {
+    console.log(page)
+    setReqData({
+      ...reqData,
+      page
+    })
+  }
+
+  // 删除文章
+  const onConfirm = async (data) => {
+    console.log(data)
+    await delArticleAPI(data.id)
+    // 刷新列表
+    setReqData({
+      ...reqData
+    })
+  }
+
 
   return (
     <div>
@@ -115,7 +170,7 @@ const Article = () => {
         }
         style={{ marginBottom: 20 }}
       >
-        <Form initialValues={{ status: '' }}>
+        <Form initialValues={{ status: '' }} onFinish={onFinish}>
           <Form.Item label="状态" name="status">
             <Radio.Group>
               <Radio value={''}>全部</Radio>
@@ -150,7 +205,12 @@ const Article = () => {
       </Card>
       {/* 表格区域 */}
       <Card title={`根据筛选条件共查询到 ${count} 条结果：`}>
-        <Table rowKey="id" columns={columns} dataSource={List} />
+        <Table rowKey="id" columns={columns} dataSource={List} pagination={{
+          total: count,
+          current: reqData.page,
+          pageSize: reqData.per_page,
+          onChange: onPageChange
+        }} />
       </Card>
     </div>
   )

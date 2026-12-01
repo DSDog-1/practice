@@ -1,5 +1,195 @@
-// import { useState } from 'react'
+// import { use, useState } from 'react'
 // import './index.css'
+// import { useReducer } from 'react'
+// import { useMemo } from 'react'
+// import { memo } from 'react'
+import { useCallback, useRef, useState, forwardRef, useImperativeHandle, useEffect } from 'react'
+import { create } from 'zustand'
+const URL = 'https://geek.itheima.net/v1_0/channels'
+
+// 拆分
+const createCounterStore = (set) => {
+  return {
+    count: 0,
+    inc: () => {
+      set((state) => ({ count: state.count + 1 }))
+    },
+  }
+}
+const createChannelStore = (set) => {
+  return {
+    channelList: [],
+    fetchGetlList: async () => {
+      const res = await fetch(URL)
+      const jsonRes = await res.json()
+      console.log(jsonRes)
+      // 处理异步操作结果
+      set({ 
+        channelList: jsonRes.data.channels
+      })
+    }
+  }
+}
+// 组合
+const useStore = create((...a) => {
+  return {
+    ...createCounterStore(...a),
+    ...createChannelStore(...a)
+  } 
+})
+function App (){
+  const { count, inc, fetchGetlList, channelList } = useStore() // 解构状态数据和操作方法
+  useEffect(() => {
+    fetchGetlList()
+  }, [fetchGetlList])
+
+  return (
+    <>
+      <p>当前计数：{count}</p>
+      <button onClick={inc}>增加</button>
+      <ul>
+        {channelList.map((item) => (
+          <li key={item.id}>{item.name}</li>
+        ))}
+      </ul>
+    </>
+  )
+}
+export default App
+
+
+
+
+// // function Son() {
+// //   return <input type='text' />
+// // }
+// const Son = forwardRef((props, ref) => {
+//   // 实现聚焦逻辑
+//   const inputRef = useRef(null)
+//   const focusHandler = () => {
+//     inputRef.current.focus()
+//   }
+//   // 暴露聚焦方法
+//   useImperativeHandle(ref, () => {
+//     return {
+//       // 暴露聚焦方法
+//       focusHandler
+//     }
+//   })
+//   return <input type='text' ref={inputRef} />
+// })
+// function App() {
+//   const sonRef = useRef(null)
+//   const focusHandler = () => {
+//     console.log(sonRef.current);
+//     sonRef.current.focusHandler()
+//   }
+//   return (
+//     <>
+//       <Son ref={sonRef} />
+//       <button onClick={focusHandler}>focus</button>
+//     </>
+//   )
+// }
+// export default App
+
+
+
+// const Input = memo(function Input({onChange}) {
+//   console.log('input');
+//   return (<input type="text" onChange={(e) => onChange(e.target.value)} />)
+// })
+// function App() {
+//   const changeHandler = useCallback((value) => console.log(value), [])
+//   const [count, setCount] = useState(0)
+//   return (
+//     <div className="App">
+//       <Input onChange={changeHandler} />
+//       <button onClick={() => setCount(count + 1)}>{count}</button>
+//     </div>
+//   )
+// }
+// export default App
+
+
+
+// const MemoSon = memo(function Son({ list }) {
+//   console.log('son');
+//   return (<h1>son{list}</h1>)
+// })
+
+// function App() {
+//   const [count, setCount] = useState(0)
+//   const list = useMemo(() => {
+//     return [1, 2, 3]
+//   }, [])
+//   return (
+//     <div className="App">
+//       <button onClick={() => setCount(count + 1)}>增加</button>
+//       <p>当前计数：{count}</p>
+//       <MemoSon list={list} />
+//     </div>
+//   )
+// }
+
+// export default App
+
+
+
+// function fib (n) {
+//   if (n <= 3) 
+//     return 1
+//   return fib(n - 2) + fib(n - 1)
+// }
+
+// function App(){
+//   const [count1, setCount1] = useState(0)
+
+//   const result = useMemo(() => {
+//     return fib(count1)
+//   }, [count1])
+
+//   const [count2, setCount2] = useState(0)
+//   return (
+//     <div className="App">
+//       <h1>Hello React</h1>
+//       <button onClick={() => setCount1(count1 + 1)}>{count1}</button>
+//       <button onClick={() => setCount2(count2 + 1)}>{count2}</button>
+//       <p>当前计数：{result}</p>
+//     </div>
+//   )
+// }
+// export default App
+
+
+
+// function reducer(state, action) {
+//   switch (action.type) {
+//     case 'INC':
+//       return state + 1
+//     case 'DEC':
+//       return state - 1
+//       case 'SET':
+//         return action.payload  // 传参
+//     default:
+//       return state
+//   }
+// }
+
+// function App() {
+//   const [state, dispatch] = useReducer(reducer, 0)
+//   return (
+//     <div>
+//       <h1>Hello React</h1>
+//       <p>当前计数：{state}</p>
+//       <button onClick={() => dispatch({ type: 'INC' })}>增加</button>
+//       <button onClick={() => dispatch({ type: 'DEC' })}>减少</button>
+//       <button onClick={() => dispatch({ type: 'SET' ,payload: 0})}>重置</button>  
+//     </div>
+//   )
+// }
+
+// export default App
 
 // const count = 100
 // function getName() {
@@ -207,30 +397,30 @@
 
 
 
-import { useEffect, useState } from 'react'
-function useToggle(){   //  定义一个hooks函数useToggle
-  // 可复用的逻辑代码
-  const [value, setValue] = useState(true)
-  const toggle = () => {
-    setValue(!value)
-  }
-    // 哪些状态和回调函数需要在其他组件中使用
-    return {
-      value,
-      toggle
-    }
-  }
-function App() {
-  const { value, toggle } = useToggle()
-  return (
-    <div>
-      {value && <div>this is div</div>}
-      <button onClick={toggle}>toggle</button>
-    </div>
-  )
-}
+// import { useEffect, useState } from 'react'
+// function useToggle(){   //  定义一个hooks函数useToggle
+//   // 可复用的逻辑代码
+//   const [value, setValue] = useState(true)
+//   const toggle = () => {
+//     setValue(!value)
+//   }
+//     // 哪些状态和回调函数需要在其他组件中使用
+//     return {
+//       value,
+//       toggle
+//     }
+//   }
+// function App() {
+//   const { value, toggle } = useToggle()
+//   return (
+//     <div>
+//       {value && <div>this is div</div>}
+//       <button onClick={toggle}>toggle</button>
+//     </div>
+//   )
+// }
 
-export default App
+// export default App
 
 
 // import { useState } from 'react'

@@ -1,19 +1,9 @@
-import { useState } from 'react'
-
-function App() {
-  const [value, toggle] = useState(false)
-  const [list, setList] = useState([1,2,3])
-  const changeValue = () => {
-    toggle(true)
-  }
-  const changeList = () => {
-    setList([4,5,6])
-  }
+import {Button} from 'antd-mobile'
+function App(){
   return (
     <div>
-      <h1>Hello React {list}</h1>
+      <Button color='success'>点击我</Button>
     </div>
   )
 }
-
 export default App

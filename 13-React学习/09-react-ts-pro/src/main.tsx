@@ -1,6 +1,11 @@
 import { createRoot } from 'react-dom/client'
-import App from './App.tsx'
+import {router} from './Router'
+import {RouterProvider} from 'react-router-dom'
+import {fetchChannelAPI} from './apis/list'
+fetchChannelAPI().then(res => {
+  console.log(res.data.data.channels)
+})
 
 createRoot(document.getElementById('root')!).render(
-    <App />
+    <RouterProvider router={router} />
 )

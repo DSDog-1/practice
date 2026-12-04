@@ -1,22 +1,11 @@
 import './index.css'
 import { Tabs } from 'antd-mobile'
-import { useEffect, useState } from 'react'
-import { fetchChannelAPI, type ChannelItem } from '../../apis/list'
+import useTab from './useTab'
+import HomeList from './HomeList'
 
 const Home = () => {
-  const [channels, setChannels] = useState<ChannelItem[]>(
-[])
-useEffect(() => {
-  const getChannelList = async () => {
-    try {
-      const res = await fetchChannelAPI()
-      setChannels(res.data.data.channels)
-    } catch (error) {
-      console.log(error)
-    }
-  }
-  getChannelList()
-}, [])
+  const channels = useTab()
+
   return (
     <div className="tabContainer">
       {channels.length > 0 && (
@@ -25,6 +14,7 @@ useEffect(() => {
             <Tabs.Tab title={item.name} key={item.id}>
               <div className="listContainer">
                 {/* HomeList列表 */}
+                <HomeList channel_id={'' + item.id} />
               </div>
             </Tabs.Tab>
           ))}

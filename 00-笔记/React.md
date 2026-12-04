@@ -381,6 +381,114 @@ function App() {
       <button onClick={showDown}>获取</button>
 ~~~
 
+### useReduecr
+
+ ~~~jsx
+ import { useReducer } from 'react'
+ 
+ function reducer(state, action) {
+   switch (action.type) {
+     case 'INC':
+       return state + 1
+     case 'DEC':
+       return state - 1
+       case 'SET':
+         return action.payload  // 传参
+     default:
+       return state
+   }
+ }
+ 
+ function App() {
+   const [state, dispatch] = useReducer(reducer, 0)
+   return (
+     <div>
+       <h1>Hello React</h1>
+       <p>当前计数：{state}</p>
+       <button onClick={() => dispatch({ type: 'INC' })}>增加</button>
+       <button onClick={() => dispatch({ type: 'DEC' })}>减少</button>
+       <button onClick={() => dispatch({ type: 'SET' ,payload: 0})}>重置</button>  
+     </div>
+   )
+ }
+ 
+ export default App
+ ~~~
+
+### useMemo
+
+缓存消耗非常大的**计算结果**
+
+~~~jsx
+function fib (n) {
+  if (n <= 3) 
+    return 1
+  return fib(n - 2) + fib(n - 1)
+}
+
+function App(){
+  const [count1, setCount1] = useState(0)
+
+  const result = useMemo(() => {
+    return fib(count1)
+  }, [count1])
+
+  const [count2, setCount2] = useState(0)
+  return (
+    <div className="App">
+      <h1>Hello React</h1>
+      <button onClick={() => setCount1(count1 + 1)}>{count1}</button>
+      <button onClick={() => setCount2(count2 + 1)}>{count2}</button>
+      <p>当前计数：{result}</p>
+    </div>
+  )
+}
+~~~
+
+### useCallback
+
+包裹函数之后，在组件多次重新渲染的时候**缓存函数**，保持引用稳定
+
+~~~jsx
+  const changeHandler = useCallback((value) => console.log(value), [])
+~~~
+
+### useInperativeHandlle
+
+通过ref调用**子组件内部的focus方法**实现聚焦
+
+~~~jsx
+const Son = forwardRef((props, ref) => {
+  // 实现聚焦逻辑
+  const inputRef = useRef(null)
+  const focusHandler = () => {
+    inputRef.current.focus()
+  }
+  // 暴露聚焦方法
+  useImperativeHandle(ref, () => {
+    return {
+      // 暴露聚焦方法
+      focusHandler
+    }
+  })
+  return <input type='text' ref={inputRef} />
+})
+function App() {
+  const sonRef = useRef(null)
+  const focusHandler = () => {
+    console.log(sonRef.current);
+    sonRef.current.focusHandler()
+  }
+  return (
+    <>
+      <Son ref={sonRef} />
+      <button onClick={focusHandler}>focus</button>
+    </>
+  )
+}
+export default App
+~~~
+
 ### 自定义Hook函数
 
 以use大头的函数，实现逻辑的封装和复用
@@ -2581,3 +2689,616 @@ CDN内容分发网络服务，**离用户最近的服务器**将**缓存**的资
 把**需要做CDN缓存的文件**排除在打包之外，以CDN的方式重新引入资源
 
 >  体积较大的非业务JS文件：react、react-dom
+
+## 12.React.memo
+
+经过memo函数包裹生成的缓存组件允许组件在Props没有改变的情况下跳过渲染
+
+### 使用
+
+~~~jsx
+const MemoSon = memo(function Son() {
+  console.log('son');
+  return (<h1>son</h1>)
+})
+~~~
+
+### 机制
+
+React对每一个prop使用**Object.is比较**新值和老值
+
+> 简单类型：Object.is（3.3）=> ture 没有变化
+>
+> 引用类型（对象/数组）：Object.is（[ ]，[ ]）=> false 有变化，React只关心**引用**是否变化
+
+### 保证引用稳定
+
+使用useMemo渲染的过程中缓存一个值
+
+~~~jsx
+  const list = useMemo(() => {
+    return [1, 2, 3]
+  }, [])
+~~~
+
+## 13.React.forwardRef
+
+使用ref暴露DOM节点给父组件
+
+~~~jsx
+const Son = forwardRef((props, ref) => {
+  return <input type='text' ref={ref} />
+})
+function App() {
+  const sonRef = useRef(null)
+  const showRef = () => {
+    console.log(sonRef);
+    sonRef.current.focus()
+  }
+  return (
+    <>
+      <Son ref={sonRef} />
+      <button onClick={showRef}>focus</button>
+    </>
+  )
+}
+export default App
+~~~
+
+## 14.zustand
+
+>  npm i zustand
+
+### 使用
+
+~~~jsx
+import { create } from 'zustand'
+// 创建store
+const useStore = create((set) => {
+  // 返回对象
+  return {
+    // 状态数据
+    count: 0,
+    // 操作方法
+    inc: () => {
+      // 语法1：参数是函数，需要用到老数据的场景
+      // 语法2：参数直接是一个对象  set({ count:100 })
+      set((state) => ({ count: state.count + 1 }))
+    }
+  } 
+})
+// 绑定store到组件
+function App (){
+  const { count, inc } = useStore() // 解构状态数据和操作方法
+  return (
+    <>
+      <p>当前计数：{count}</p>
+      <button onClick={inc}>增加</button>
+    </>
+  )
+}
+export default App
+~~~
+
+### 异步支持
+
+~~~jsx
+const useStore = create((set) => {
+  return {
+    // 异步操作方法
+    channelList: [],
+    fetchGetlList: async () => {
+      const res = await fetch(URL)
+      const jsonRes = await res.json()
+      console.log(jsonRes)
+      // 处理异步操作结果
+      set({ 
+        channelList: jsonRes.data.channels
+      })
+~~~
+
+###  切片模式
+
+单个store比较大的时候，采用切片模式进行模块拆分组合，类似模块化
+
+~~~jsx
+// 拆分
+const createCounterStore = (set) => {
+  return {
+    count: 0,
+    inc: () => {
+      set((state) => ({ count: state.count + 1 }))
+    },
+  }
+}
+const createChannelStore = (set) => {
+  return {
+    channelList: [],
+    fetchGetlList: async () => {
+      const res = await fetch(URL)
+      const jsonRes = await res.json()
+      console.log(jsonRes)
+      // 处理异步操作结果
+      set({ 
+        channelList: jsonRes.data.channels
+      })
+    }
+  }
+}
+// 组合
+const useStore = create((...a) => {
+  return {
+    ...createCounterStore(...a),
+    ...createChannelStore(...a)
+  } 
+})
+~~~
+
+## 15.TS
+
+> npm creat vite@latest 09-react-ts-pro -- --template react-ts
+
+### useState
+
+#### 自动推导
+
+有明确的初始值会自动推导数据类型
+
+#### 传递泛型参数
+
+~~~tsx
+type User = {
+  name: string
+  age: number
+}
+function App() {
+  const [user, setUser] = useState<User>({
+    // 限制useState函数的初始值必须满足类型User
+    name: '张三',
+    age: 18
+  })
+  const changeUser = () => {
+    setUser({
+      // 限制setUser的参数必须满足类型User
+      name: '李四',
+      age: 20
+    })
+  }
+~~~
+
+#### 初始值为null
+
+~~~tsx
+function App() {
+  const [user, setUser] = useState<User | null>(null)
+  const changeUser = () => {
+    setUser(null)
+    setUser({
+      name: '李四',
+      age: 20
+    })
+  }
+  return (
+    <div>
+      {/* 可选链？user不为null时，才访问age属性 */}
+      <h1>Hello React {user?.age}</h1>  
+~~~
+
+### Props
+
+#### 本质
+
+给函数的参数做类型注解
+
+~~~tsx
+type Props = {
+  className: string
+}
+// 或
+interface Props {
+  className: string
+  title?: string
+}
+
+function Button(props: Props){
+  const { className } = props
+  return (
+    <button className={className}>dian</button>
+  )
+}
+function App() {
+  return (
+    <div>
+      <Button className="test" title="点击我" />
+    </div>
+~~~
+
+#### 为children添加类型
+
+~~~tsx
+type Props = {
+  className: string
+  children: React.ReactNode  // 内置类型，很多类型的集合
+}
+function Button(props: Props){
+  const { className, children } = props
+  return (
+    <button className={className}>{children}</button>
+  )
+}
+~~~
+
+#### 为事件prop添加类型
+
+~~~tsx
+type Props = {
+  onGetMsg?:(msg:string) => void
+}
+function Son(props: Props){
+  const { onGetMsg } = props
+  const clickHandler = () => {
+    onGetMsg?.('hello react')
+  }
+  return (
+    <button onClick={clickHandler}>点击我</button>
+  )
+}
+function App() {
+  const getMsgHandler  = (msg:string) =>{  // 外部绑定需要额外注解
+    console.log(msg)
+  }
+  return (
+    <div>
+      {/* 内联绑定 */}
+      <Son onGetMsg={(msg) => console.log(msg)} /> 
+     {/* 外部绑定 */}
+      <Son onGetMsg={getMsgHandler} /> 
+    </div>
+  )
+}
+~~~
+
+### useRef
+
+#### 获取dom
+
+要把获取dom元素的类型当成泛型参数传递给useRef，可以推导出.current属性的类型
+
+~~~tsx
+function App() {
+  const domRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // 可选链？domRef.current不为null时，才调用focus方法
+    // 类型守卫，防止出现空值点运算错误
+    domRef.current?.focus()
+  }, [])
+~~~
+
+#### 引用稳定的存储器
+
+定时器，泛型传入联合类型
+
+~~~tsx
+function App() {
+  const timerId = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    timerId.current = setInterval(() => {
+      console.log('123');
+    }, 1000)
+    return () => {
+      clearInterval(timerId.current) // 组件卸载时，清除定时器
+    }
+  }, [])
+~~~
+
+## 16.TS移动端案例
+
+### 准备
+
+#### 安装Ant Design Mobile
+
+> npm install --save antd-mobile
+
+~~~tsx
+import {Button} from 'antd-mobile'
+function App(){
+  return (
+    <div>
+      <Button color='success'>点击我</Button>
+    </div>
+~~~
+
+#### 初始化路由
+
+> npm i react-router-dom
+
+~~~tsx
+import {router} from './Router'
+import {RouterProvider} from 'react-router-dom'
+
+createRoot(document.getElementById('root')!).render(
+    <RouterProvider router={router} />
+)
+~~~
+
+#### 配置路径别名
+
+#### 安装axios
+
+> npm i axios
+
+~~~tsx
+import axios from 'axios'
+import {useNavigate} from 'react-router-dom'
+
+const httpInstance = axios.create({
+  baseURL: 'https://geek.itheima.net',
+  timeout: 5000,
+})
+// 请求拦截器
+httpInstance.interceptors.request.use(
+  (config) => {
+    return config
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
+// 响应拦截器
+httpInstance.interceptors.response.use(
+  (response) => {
+    return response
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
+export {httpInstance}
+~~~
+
+### 封装API模块
+
+~~~tsx
+import {http} from '../utils'
+// 定义泛型
+type ResType<T> = {
+  msg: string
+  data: T
+}
+// 定义具体接口类型
+type ChannelItem = {
+  id: number
+  name: string
+}
+type ChannelRes = {
+  channels: ChannelItem[]
+}
+// 请求频道列表
+export function fetchChannelAPI() {
+    return http.request<ResType<ChannelRes>>({
+    url: '/channels',
+  })
+}
+~~~
+
+### Home模块
+
+#### channels渲染
+
+~~~tsx
+const Home = () => {
+  const [channels, setChannels] = useState<ChannelItem[]>(
+[])
+useEffect(() => {
+  const getChannelList = async () => {
+    try {
+      const res = await fetchChannelAPI()
+      setChannels(res.data.data.channels)
+    } catch (error) {
+      console.log(error)
+    }
+  }
+  getChannelList()
+}, [])
+  return (
+    <div className="tabContainer">
+      {channels.length > 0 && (
+        <Tabs defaultActiveKey={String(channels[0].id)}>
+          {channels.map((item) => (
+            <Tabs.Tab title={item.name} key={item.id}>
+              <div className="listContainer">
+                {/* HomeList列表 */}
+              </div>
+            </Tabs.Tab>
+          ))}
+        </Tabs>
+      )}
+~~~
+
+#### hooks优化
+
+~~~tsx
+import { useEffect, useState } from 'react'
+import { fetchChannelAPI, type ChannelItem } from '../../apis/list'
+
+function useTab() {
+    const [channels, setChannels] = useState<ChannelItem[]>(
+[])
+useEffect(() => {
+  const getChannelList = async () => {
+    try {
+      const res = await fetchChannelAPI()
+      setChannels(res.data.data.channels)
+    } catch (error) {
+      console.log(error)
+    }
+  }
+  getChannelList()
+}, [])
+return channels
+}
+export default useTab
+~~~
+
+### List模块
+
+#### 封装接口
+
+~~~tsx
+// 请求文章列表
+type ListItem = {
+  art_id: string
+  title: string
+  aut_id: string
+  comm_count: number
+  pubdate: string
+  aut_name: string
+  is_top:number
+  cover: {
+    type: number
+    images: string[]
+  }
+}
+type ListRes = {
+  results:  ListItem[]
+  pre_timestamp: string
+}
+type ReqParams = {
+  channel_id: number
+  timestamp: string
+}
+export function fetchListAPI(params: ReqParams) {
+    return http.request<ResType<ListRes>>({
+    url: `/articles`,
+    params
+  })
+}
+~~~
+
+#### 列表渲染
+
+~~~tsx
+type Props = {
+  channel_id: string
+}
+
+const HomeList = (props: Props) => {
+  const { channel_id } = props
+  // 获取列表数据
+  const [listRes, setListRes] = useState<ListRes>({
+    results: [],
+    pre_timestamp: '' + new Date().getTime(),
+  })
+  useEffect(() => {
+    const getList = async () => {
+      try {
+        const res = await fetchListAPI({
+          channel_id: channel_id,
+          timestamp: ''+new Date().getTime(),
+        })
+        setListRes({
+          results: res.data.data.results,
+          pre_timestamp: res.data.data.pre_timestamp,
+        })
+      } catch (error) {
+        console.log(error)
+      }
+    }
+    getList()
+  },[channel_id])
+~~~
+
+#### 上拉加载
+
+~~~tsx
+  // 必要条件：1.hasMore为true 2.小于threshold
+  // 开关，标记当前是否还有新数据
+  const [hasMore, setHasMore] = useState(true)
+  // 加载下一页的函数
+  const loadMore = async () => {
+    console.log('加载下一页');
+    try {
+        const res = await fetchListAPI({
+          channel_id: channel_id,
+          timestamp: listRes.pre_timestamp,
+        })
+        // 拼接新数据 + 下一次请求的时间戳
+        setListRes({
+          results: [...listRes.results, ...res.data.data.results],
+          pre_timestamp: res.data.data.pre_timestamp,
+        })
+        // 停止监听
+        if (res.data.data.results.length === 0) {
+          setHasMore(false)
+        }
+      } catch (error) {
+        console.log(error)
+      }
+  }
+  return (
+    <>
+      {/* 加载更多 */}
+      <InfiniteScroll loadMore={loadMore} hasMore={hasMore} threshold={10} />
+    </>
+  )
+~~~
+
+### 详情页面
+
+#### 路由跳转
+
+~~~tsx
+  // 跳转详情页
+  const navigate = useNavigate()
+  const goToDetail = (id: string) => {
+    navigate(`/detail?id=${id}`)
+  }
+  return (
+    <>
+      <List>
+        {listRes.results.map((item) => (
+          <List.Item
+            onClick={() => goToDetail(item.art_id)}
+~~~
+
+#### 获取参数渲染页面
+
+~~~tsx
+import { NavBar } from 'antd-mobile'
+import { useEffect, useState } from 'react'
+import { DetailRes, fetchDetailAPI } from '@/apis/detail'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+const Detail = () => {
+  const [detail, setDetail] = useState<DetailRes | null>(null)
+  const [params] = useSearchParams()
+  const id = params.get('id')
+  useEffect(() => {
+    async function getDetail() {
+      try {
+        const res = await fetchDetailAPI(id!)
+        setDetail(res.data.data)
+      } catch (error) {
+        throw new Error('fetch detail error')
+      }
+    }
+    if (id) {
+      getDetail()
+    }
+  }, [id])
+  const navigate = useNavigate()
+  const back = () => navigate(-1)
+
+  if (!detail) {
+    return <div>this is loading</div>
+  }
+  return (
+    <div>
+      <NavBar onBack={back}>{detail.title}</NavBar>
+      <div dangerouslySetInnerHTML={{ __html: detail.content }}></div>
+    </div>
+  )
+}
+
+export default Detail
+~~~
+
